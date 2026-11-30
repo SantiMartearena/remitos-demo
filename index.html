@@ -36,7 +36,7 @@ legend{font-weight:700;padding:0 5px}
 .product input:placeholder-shown{background:#f7f9fc}
 #total{display:block;margin-top:10px}
 canvas{display:block;width:min(100%,600px);height:auto;border:1px dashed #73849c;border-radius:8px;background:#f7f9fc;touch-action:none;margin-bottom:8px}
-#mensaje:not(:empty),.demo{padding:10px 14px;border:1px solid #bcc9da;border-radius:9px;background:white}
+#mensaje:not(:empty){padding:10px 14px;border:1px solid #bcc9da;border-radius:9px;background:white}
 .demo{color:#4a5b72;font-size:.9rem;margin-bottom:12px}
 .error{color:#912f26}
 .resultado{padding:14px 0;border-top:1px solid #dce4ef;overflow-wrap:anywhere}
@@ -72,25 +72,33 @@ a{color:#174fbd}
  .receipt-header{display:grid}
  .receipt-table tr,.receipt-sign{break-inside:avoid}
 }
+.client-card{background:#edf4ff;border:1px solid #8eace5;border-left:4px solid #174fbd;padding:16px}
+.client-card legend{color:#174fbd;font-size:1.16rem}.client-card .grid{margin-bottom:9px}
+.client-card select{border-color:#6f95d9}.client-card summary{color:#174fbd}
+textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padding:9px 12px;resize:vertical}
+#referencia,#observaciones{margin-bottom:10px}#edicion{color:#174fbd;font-weight:650}
+.resultado .actions{margin-top:10px}.receipt-header>div{display:block}
+.receipt-logo{display:block;max-width:120px;max-height:60px;object-fit:contain;margin-bottom:8px}
+.receipt-notes{margin-top:16px;padding:10px 0;border-bottom:1px solid #dce4ef;white-space:pre-wrap;overflow-wrap:anywhere}
+#empresaForm{margin-top:12px}
 </style>
 </head>
 <body>
 <header><div><h1>Remitos de cubiertas</h1></div></header>
 <main>
-<p class="demo">Demo con datos ficticios. Los remitos de prueba se borran al recargar.</p>
 <nav aria-label="Secciones">
   <button type="button" id="tabNuevo" aria-pressed="true">Nuevo remito</button>
   <button type="button" id="tabHistorial" aria-pressed="false">Clientes y remitos</button>
+  <button type="button" id="tabEmpresa">Datos de la empresa</button>
 </nav>
 <p id="mensaje" role="status" aria-live="polite">Cargando…</p>
 <section id="nuevo" hidden>
-<h2>Datos de la entrega</h2>
 <form id="remito">
-<fieldset>
+<fieldset class="client-card">
 <legend>Cliente</legend>
 <div class="grid">
-<label>Buscar cliente<input id="buscarCliente" type="search" placeholder="Nombre del cliente"></label>
-<label>Seleccionar cliente<select id="cliente" required></select></label>
+<label>Buscar cliente<input id="buscarCliente" type="search" placeholder="Escribí para filtrar"></label>
+<label>Seleccionar de la lista<select id="cliente" required></select></label>
 </div>
 <details><summary>Agregar cliente</summary>
 <div class="actions" style="margin-top:10px">
@@ -99,6 +107,7 @@ a{color:#174fbd}
 </div>
 </details>
 </fieldset>
+<p id="edicion" hidden></p>
 <div class="grid">
 <label>Persona que retira<input id="retira" required maxlength="120"></label>
 <label>Patente<input id="patente" required maxlength="16" autocomplete="off"></label>
@@ -112,12 +121,20 @@ a{color:#174fbd}
 <strong id="total" aria-live="polite"></strong>
 </fieldset>
 <fieldset>
+<legend>Referencia y observaciones</legend>
+<label>Número de factura, boleta u orden de venta (opcional)<input id="referencia" maxlength="80"></label>
+<label>Observaciones de entrega (opcional)<textarea id="observaciones" maxlength="500" rows="3"></textarea></label>
+<label id="motivoLabel" hidden>Motivo de la corrección<input id="motivo" maxlength="180"></label>
+</fieldset>
+<fieldset>
 <legend>Firma de quien retira</legend>
 <p>Revisá los datos antes de firmar. Dibujá la firma con el dedo o el mouse.</p>
 <canvas id="firma" width="600" height="180" aria-label="Recuadro para dibujar la firma"></canvas>
 <button type="button" id="borrarFirma">Borrar firma</button>
 </fieldset>
-<button type="submit" class="primary" id="guardar">Guardar remito firmado</button>
+<div class="actions"><button type="submit" class="primary" id="guardar">Guardar remito firmado</button>
+<button type="button" id="guardarBorrador">Guardar borrador</button>
+<button type="button" id="salirEdicion" hidden>Salir de edición</button></div>
 </form>
 </section>
 <section id="historial" hidden>
@@ -125,7 +142,7 @@ a{color:#174fbd}
 <form id="filtros">
 <div class="grid">
 <label>Cliente<select id="filtroCliente"></select></label>
-<label>Número, cliente, patente o persona<input id="q" type="search" maxlength="120"></label>
+<label>Número, cliente, patente o referencia<input id="q" type="search" maxlength="120"></label>
 <label>Desde<input type="date" id="desde"></label>
 <label>Hasta<input type="date" id="hasta"></label>
 </div>
@@ -136,6 +153,17 @@ a{color:#174fbd}
 <div id="paginacion" class="actions" hidden><button type="button" id="anterior">Anterior</button><button type="button" id="siguiente">Siguiente</button></div>
 </section>
 </main>
+<dialog id="empresaDialog" class="receipt-dialog" aria-labelledby="empresaTitulo">
+<form id="empresaForm" class="receipt-paper">
+<h2 id="empresaTitulo">Datos de la empresa</h2>
+<div class="grid">
+<label>Razón social<input id="empresaNombre" required maxlength="100"></label>
+<label>Contacto del local<input id="empresaContacto" maxlength="120" placeholder="Teléfono o correo"></label>
+<label>Logo (opcional)<input id="empresaLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+</div>
+<div class="actions"><button type="submit" class="primary">Guardar datos</button><button id="empresaCerrar" type="button">Cerrar</button><button id="empresaQuitar" type="button">Quitar logo</button></div>
+</form>
+</dialog>
 <dialog id="vistaRemito" class="receipt-dialog" aria-labelledby="tituloRemito">
   <div class="receipt-tools">
     <button type="button" id="cerrarRemito">Cerrar</button>
@@ -146,8 +174,15 @@ a{color:#174fbd}
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+function leerSesion(key, fallback) {
+  try { return JSON.parse(sessionStorage.getItem(key)) ?? fallback; } catch (_) { return fallback; }
+}
+function guardarSesion(key, value) {
+  try { sessionStorage.setItem(key, JSON.stringify(value)); }
+  catch (error) { if (error.name !== 'SecurityError') throw error; }
+}
 const demo = {
-  clientes: [{id:'1', nombre:'Transportes Cordillera'}, {id:'2', nombre:'Logística del Pacífico'}],
+  clientes: leerSesion('remitos-clientes-v1', [{id:'1', nombre:'Transportes Cordillera'}, {id:'2', nombre:'Logística del Pacífico'}]),
   cubiertas: [
     '295/80 R22.5 · Dirección', '295/80 R22.5 · Tracción',
     '295/80 R22.5 · Mixta', '315/80 R22.5 · Dirección',
@@ -155,7 +190,7 @@ const demo = {
     '11R22.5 · Dirección', '11R22.5 · Tracción',
     '275/80 R22.5 · Tracción', '385/65 R22.5 · Remolque'
   ].map((nombre, index) => ({nombre, codigo:'C' + (index + 1)})),
-  remitos: [],
+  remitos: leerSesion('remitos-registros-v1', []),
   hoy: new Intl.DateTimeFormat('en-CA', {timeZone:'America/Santiago',
     year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date()),
   iniciar() {
@@ -166,28 +201,48 @@ const demo = {
     const client = this.clientes.find(item => normalize(item.nombre) === normalize(nombre));
     if (client) return client;
     const next = {id:crearSolicitud(), nombre};
+    guardarSesion('remitos-clientes-v1', [...this.clientes, next]);
     this.clientes.push(next);
     return next;
   },
-  guardarRemito(input) {
+  guardarRemito(input, borrador = false) {
     const patente = input.patente.trim().toUpperCase();
     const retira = input.retira.trim();
-    if (!/^[A-Z0-9 -]+$/.test(patente) || !retira) throw new Error('Revisá la patente y el nombre de quien retira.');
     const cliente = this.clientes.find(item => item.id === input.cliente);
-    if (!cliente) throw new Error('Seleccioná un cliente.');
+    const anterior = this.remitos.find(record => record.id === input.id);
+    if (anterior && anterior.estado !== 'Borrador') throw new Error('Este remito ya está firmado.');
+    const original = input.corrige && this.remitos.find(record => record.id === input.corrige);
+    if (input.corrige && (!original || original.estado !== 'Firmado')) {
+      throw new Error('El remito original ya no está vigente.');
+    }
+    if (!borrador && (!/^[A-Z0-9 -]+$/.test(patente) || !retira || !cliente)) {
+      throw new Error('Revisá el cliente, la patente y el nombre de quien retira.');
+    }
+    if (original && !borrador && !input.motivo.trim()) throw new Error('Ingresá el motivo de la corrección.');
     const items = input.items.map(item => ({
       ...this.cubiertas.find(producto => producto.codigo === item.codigo), cantidad:item.cantidad
     }));
-    const remito = {...input, cliente, items, patente, retira,
-      numero:String(this.remitos.length + 1).padStart(5, '0'),
+    const folio = Math.max(0, ...this.remitos.map(record => Number(record.numero) || 0)) + 1;
+    const remito = {...input, cliente:cliente || null, items, patente, retira,
+      numero:borrador ? '' : String(folio).padStart(5, '0'),
+      estado:borrador ? 'Borrador' : 'Firmado',
+      firma:borrador ? '' : input.firma,
+      empresa:borrador ? null : empresa,
+      corrigeNumero:original ? original.numero : '',
       unidades:items.reduce((sum, item) => sum + item.cantidad, 0)};
-    this.remitos.unshift(remito);
+    const registros = [remito, ...this.remitos.filter(record => record.id !== remito.id).map(record =>
+      !borrador && original && record.id === original.id
+        ? {...record, estado:'Reemplazado', reemplazo:remito.id, reemplazoNumero:remito.numero}
+        : record
+    )];
+    guardarSesion('remitos-registros-v1', registros);
+    this.remitos = registros;
     return remito;
   },
   consultar(filtros) {
     const matches = this.remitos.filter(record =>
-      (!filtros.cliente || record.cliente.id === filtros.cliente) &&
-      (!filtros.q || normalize([record.numero, record.patente, record.retira, record.cliente.nombre].join(' ')).includes(normalize(filtros.q))) &&
+      (!filtros.cliente || record.cliente?.id === filtros.cliente) &&
+      (!filtros.q || normalize([record.numero, record.patente, record.retira, record.cliente?.nombre, record.referencia].join(' ')).includes(normalize(filtros.q))) &&
       (!filtros.desde || record.fecha >= filtros.desde) &&
       (!filtros.hasta || record.fecha <= filtros.hasta));
     return {total:matches.length, remitos:matches.slice(filtros.pagina * 25, (filtros.pagina + 1) * 25)};
@@ -200,7 +255,9 @@ function crearSolicitud() {
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
 }
-const state = {clientes:[], cubiertas:[], hoy:'', pagina:0, consulta:0, solicitud:crearSolicitud(), activa:'nuevo'};
+const empresaInicial = {nombre:'Neumáticos del Sur', contacto:'', logo:''};
+let empresa = leerSesion('remitos-empresa-v1', empresaInicial);
+const state = {corrige:'', clientes:[], cubiertas:[], hoy:'', pagina:0, consulta:0, solicitud:crearSolicitud(), activa:'nuevo'};
 const canvas = $('firma');
 const ctx = canvas.getContext('2d');
 ctx.lineCap = 'round';
@@ -328,24 +385,35 @@ function verRemito(record) {
   const sheet = $('hojaRemito');
   sheet.innerHTML = `
     <header class="receipt-header">
-      <div><div class="receipt-company">Neumáticos del Sur</div><p class="receipt-muted">Venta e instalación de cubiertas</p></div>
+      <div><img class="receipt-logo" alt="Logo de la empresa" hidden><div class="receipt-company" data-field="empresa"></div><p class="receipt-muted" data-field="contacto"></p></div>
       <div class="receipt-meta"><h2 id="tituloRemito">REMITO</h2><strong data-field="numero"></strong><p class="receipt-muted" data-field="fecha"></p></div>
     </header>
     <div class="receipt-fields">
       <div><small>Cliente</small><strong data-field="cliente"></strong></div>
       <div><small>Tipo de entrega</small><strong data-field="entrega"></strong></div>
+      <div id="referenciaVista" hidden><small>Referencia de venta</small><strong data-field="referencia"></strong></div>
+      <div id="correccionVista" hidden><small>Corrección de remito</small><strong data-field="correccion"></strong></div>
     </div>
     <table class="receipt-table" aria-label="Cubiertas entregadas">
       <thead><tr><th scope="col">Cantidad</th><th scope="col">Descripción de la cubierta</th></tr></thead>
       <tbody></tbody>
       <tfoot><tr><td data-field="total"></td><th scope="row">Total de unidades</th></tr></tfoot>
     </table>
+    <p class="receipt-notes" data-field="observaciones" hidden></p>
     <div class="receipt-sign">
       <div><p><b>Retira</b> <span data-field="retira"></span></p><p><b>Patente</b> <span data-field="patente"></span></p></div>
       <figure><img alt="Firma de quien retira"><figcaption>Recibí conforme</figcaption></figure>
     </div>
     <footer class="receipt-footer">Constancia de entrega · Datos de muestra</footer>`;
-  const fields = {numero:'N.º ' + record.numero, fecha:formatDate(record.fecha),
+  const datos = record.empresa || empresaInicial;
+  const logo = sheet.querySelector('.receipt-logo');
+  if (datos.logo) { logo.src = datos.logo; logo.hidden = false; }
+  sheet.querySelector('#referenciaVista').hidden = !record.referencia;
+  sheet.querySelector('#correccionVista').hidden = !record.corrigeNumero;
+  sheet.querySelector('.receipt-notes').hidden = !record.observaciones;
+  const fields = {empresa:datos.nombre, contacto:datos.contacto, referencia:record.referencia,
+    correccion:record.corrigeNumero ? 'N.º ' + record.corrigeNumero + ' · ' + record.motivo : '',
+    observaciones:record.observaciones ? 'Observaciones: ' + record.observaciones : '', numero:'N.º ' + record.numero, fecha:formatDate(record.fecha),
     cliente:record.cliente.nombre, entrega:record.entrega, retira:record.retira,
     patente:record.patente, total:record.unidades};
   for (const [name, value] of Object.entries(fields)) {
@@ -364,7 +432,7 @@ function verRemito(record) {
 function pdfLink(record) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = 'Ver remito de muestra';
+  button.textContent = 'Ver remito';
   button.onclick = () => verRemito(record);
   return button;
 }
@@ -398,8 +466,9 @@ async function loadHistory(pagina) {
       const details = document.createElement('details');
       details.className = 'resultado';
       const summary = document.createElement('summary');
-      summary.textContent = '#' + record.numero + ' · ' + record.cliente.nombre + ' · ' +
-        formatDate(record.fecha) + ' · ' + record.patente + ' · ' + record.unidades + ' cubiertas';
+      summary.textContent = [record.numero ? '#' + record.numero : 'Sin folio', record.estado,
+        record.cliente?.nombre || 'Sin cliente', record.fecha && formatDate(record.fecha),
+        record.patente, record.unidades + ' cubiertas'].filter(Boolean).join(' · ');
       const intro = document.createElement('p');
       intro.textContent = record.retira + ' · ' + record.entrega;
       const list = document.createElement('ul');
@@ -408,7 +477,28 @@ async function loadHistory(pagina) {
         li.textContent = item.nombre + ' × ' + item.cantidad;
         list.append(li);
       }
-      details.append(summary, intro, list, pdfLink(record));
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const action = (label, handler) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.onclick = handler;
+        actions.append(button);
+      };
+      if (record.estado === 'Borrador') action('Editar borrador', () => editar(record));
+      else actions.append(pdfLink(record));
+      if (record.estado === 'Firmado') action('Corregir remito', () => {
+        const draft = demo.remitos.find(entry => entry.estado === 'Borrador' && entry.corrige === record.id);
+        editar(draft || record, !draft);
+      });
+      if (record.reemplazo) action('Ver reemplazo #' + record.reemplazoNumero, () =>
+        verRemito(demo.remitos.find(entry => entry.id === record.reemplazo)));
+      if (record.corrigeNumero) {
+        const correction = document.createElement('p');
+        correction.textContent = 'Corrige el #' + record.corrigeNumero + ' · ' + (record.motivo || 'Motivo pendiente');
+            details.append(summary, intro, list, correction, actions);
+      } else details.append(summary, intro, list, actions);
       $('resultados').append(details);
     }
     $('paginacion').hidden = response.total <= 25;
@@ -419,7 +509,11 @@ async function loadHistory(pagina) {
   }
 }
 
-$('buscarCliente').oninput = refreshClients;
+$('buscarCliente').oninput = () => {
+  const previous = $('cliente').value;
+  refreshClients();
+  if ($('cliente').value !== previous) clearSignature();
+};
 $('remito').addEventListener('input', event => {
   if (!['buscarCliente', 'nombreCliente'].includes(event.target.id)) clearSignature();
 });
@@ -448,38 +542,111 @@ $('crearCliente').onclick = async () => {
   finally { $('crearCliente').disabled = false; }
 };
 
-$('remito').onsubmit = async event => {
-  event.preventDefault();
-  if ($('guardar').disabled) return;
-  if (!signed) { status('Falta la firma de quien retira.', true); return; }
+function limpiarFormulario() {
+  $('remito').reset();
+  $('fecha').value = state.hoy;
+  state.solicitud = crearSolicitud();
+  state.corrige = '';
+  $('edicion').hidden = true;
+  $('motivoLabel').hidden = true;
+  $('motivo').required = false;
+  $('salirEdicion').hidden = true;
+  refreshClients();
+  updateItems();
+  clearSignature();
+}
+
+function editar(record, corregir = false) {
+  limpiarFormulario();
+  state.solicitud = corregir ? crearSolicitud() : record.id;
+  state.corrige = corregir ? record.id : record.corrige || '';
+  for (const field of ['retira','patente','fecha','entrega','referencia','observaciones','motivo']) {
+    $(field).value = (corregir && field === 'motivo') ? '' : record[field] || '';
+  }
+  $('cliente').value = record.cliente?.id || '';
+  for (const input of $('productos').querySelectorAll('input')) {
+    input.value = record.items.find(item => item.codigo === input.dataset.codigo)?.cantidad || '';
+  }
+  $('edicion').textContent = state.corrige
+    ? 'Corrigiendo remito #' + (corregir ? record.numero : record.corrigeNumero)
+    : 'Editando borrador';
+  $('edicion').hidden = false;
+  $('motivoLabel').hidden = !state.corrige;
+  $('motivo').required = Boolean(state.corrige);
+  $('salirEdicion').hidden = false;
+  updateItems();
+  status('');
+  show('nuevo');
+}
+
+async function guardar(borrador) {
+  if (!borrador && !signed) { status('Falta la firma de quien retira.', true); return; }
   const items = itemsSeleccionados();
-  if (!items.length || items.length > 10) {
+  if (!borrador && (!items.length || items.length > 10)) {
     status('Cargá cantidades para entre 1 y 10 cubiertas.', true);
     return;
   }
-  const input = {solicitud:state.solicitud, cliente:$('cliente').value, retira:$('retira').value,
-    patente:$('patente').value, fecha:$('fecha').value, entrega:$('entrega').value, items,
-    firma:canvas.toDataURL('image/png')};
-  const controls = [...$('remito').querySelectorAll('button, input, select')].filter(control => !control.disabled);
-  controls.forEach(control => { control.disabled = true; });
-  status('Guardando remito…');
-  try {
-    const record = await call('guardarRemito', input);
-    $('remito').reset();
-    $('fecha').value = state.hoy;
-    updateItems();
-    clearSignature();
-    state.solicitud = crearSolicitud();
-    refreshClients();
-    status('Remito ' + record.numero + ' guardado. ');
-    $('mensaje').append(pdfLink(record));
-    if (state.activa === 'historial') loadHistory(0);
-  } catch (error) { fail(error); }
-  finally {
-    controls.forEach(control => { control.disabled = false; });
-    updateItems();
+  if (items.some(item => !Number.isInteger(item.cantidad) || item.cantidad > 9999)) {
+    status('Revisá las cantidades de las cubiertas.', true);
+    return;
   }
+  const input = {id:state.solicitud, corrige:state.corrige, cliente:$('cliente').value,
+    retira:$('retira').value, patente:$('patente').value, fecha:$('fecha').value,
+    entrega:$('entrega').value, referencia:$('referencia').value.trim(),
+    observaciones:$('observaciones').value.trim(), motivo:$('motivo').value.trim(), items,
+    firma:borrador ? '' : canvas.toDataURL('image/png')};
+  try {
+    await call('guardarRemito', input, borrador);
+    limpiarFormulario();
+    status(borrador ? 'Borrador guardado.' : '');
+    show('historial');
+  } catch (error) { fail(error); }
+}
+
+$('remito').onsubmit = event => { event.preventDefault(); guardar(false); };
+$('guardarBorrador').onclick = () => guardar(true);
+$('salirEdicion').onclick = () => { limpiarFormulario(); status(''); show('historial'); };
+
+let quitarLogo = false;
+$('tabEmpresa').onclick = () => {
+  $('empresaNombre').value = empresa.nombre;
+  $('empresaContacto').value = empresa.contacto;
+  $('empresaLogo').value = '';
+  quitarLogo = false;
+  $('empresaQuitar').disabled = !empresa.logo;
+  $('empresaDialog').showModal();
 };
+$('empresaCerrar').onclick = () => $('empresaDialog').close();
+$('empresaQuitar').onclick = () => {
+  quitarLogo = true;
+  $('empresaLogo').value = '';
+  $('empresaQuitar').disabled = true;
+};
+$('empresaForm').onsubmit = async event => {
+  event.preventDefault();
+  const nombre = $('empresaNombre').value.trim();
+  if (!nombre) return;
+  const file = $('empresaLogo').files[0];
+  if (file && (file.size > 500000 || !['image/png','image/jpeg','image/webp'].includes(file.type))) {
+    $('empresaLogo').setCustomValidity('Elegí una imagen PNG, JPEG o WebP de hasta 500 KB.');
+    $('empresaLogo').reportValidity();
+    return;
+  }
+  try {
+    const logo = file ? await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    }) : quitarLogo ? '' : empresa.logo;
+    const data = {nombre, contacto:$('empresaContacto').value.trim(), logo};
+    guardarSesion('remitos-empresa-v1', data);
+    empresa = data;
+    $('empresaDialog').close();
+    status('Datos de la empresa guardados.');
+  } catch (error) { $('empresaDialog').close(); fail(error); }
+};
+$('empresaLogo').onchange = () => $('empresaLogo').setCustomValidity('');
 
 async function start() {
   try {
