@@ -72,15 +72,14 @@ a{color:#174fbd}
  .receipt-header{display:grid}
  .receipt-table tr,.receipt-sign{break-inside:avoid}
 }
-.client-card{background:#edf4ff;border:1px solid #8eace5;border-left:4px solid #174fbd;padding:16px}
-.client-card legend{color:#174fbd;font-size:1.16rem}.client-card .grid{margin-bottom:9px}
+.client-card{width:100%;margin:0 0 18px;background:#edf4ff;border:1px solid #8eace5;border-radius:10px;padding:12px}
+.client-card h2{color:#174fbd;font-size:1.16rem;margin:0 0 10px}.client-card .grid{margin-bottom:9px}
 .client-card select{border-color:#6f95d9}.client-card summary{color:#174fbd}
 textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padding:9px 12px;resize:vertical}
 #referencia,#observaciones{margin-bottom:10px}#edicion{color:#174fbd;font-weight:650}
 .resultado .actions{margin-top:10px}.receipt-header>div{display:block}
 .receipt-logo{display:block;max-width:120px;max-height:60px;object-fit:contain;margin-bottom:8px}
 .receipt-notes{margin-top:16px;padding:10px 0;border-bottom:1px solid #dce4ef;white-space:pre-wrap;overflow-wrap:anywhere}
-#empresaForm{margin-top:12px}
 </style>
 </head>
 <body>
@@ -89,13 +88,12 @@ textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padd
 <nav aria-label="Secciones">
   <button type="button" id="tabNuevo" aria-pressed="true">Nuevo remito</button>
   <button type="button" id="tabHistorial" aria-pressed="false">Clientes y remitos</button>
-  <button type="button" id="tabEmpresa">Datos de la empresa</button>
 </nav>
 <p id="mensaje" role="status" aria-live="polite">Cargando…</p>
 <section id="nuevo" hidden>
 <form id="remito">
-<fieldset class="client-card">
-<legend>Cliente</legend>
+<section class="client-card" aria-labelledby="tituloCliente">
+<h2 id="tituloCliente">Cliente</h2>
 <div class="grid">
 <label>Buscar cliente<input id="buscarCliente" type="search" placeholder="Escribí para filtrar"></label>
 <label>Seleccionar de la lista<select id="cliente" required></select></label>
@@ -106,7 +104,7 @@ textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padd
 <button type="button" id="crearCliente" style="align-self:end">Guardar cliente</button>
 </div>
 </details>
-</fieldset>
+</section>
 <p id="edicion" hidden></p>
 <div class="grid">
 <label>Persona que retira<input id="retira" required maxlength="120"></label>
@@ -153,17 +151,6 @@ textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padd
 <div id="paginacion" class="actions" hidden><button type="button" id="anterior">Anterior</button><button type="button" id="siguiente">Siguiente</button></div>
 </section>
 </main>
-<dialog id="empresaDialog" class="receipt-dialog" aria-labelledby="empresaTitulo">
-<form id="empresaForm" class="receipt-paper">
-<h2 id="empresaTitulo">Datos de la empresa</h2>
-<div class="grid">
-<label>Razón social<input id="empresaNombre" required maxlength="100"></label>
-<label>Contacto del local<input id="empresaContacto" maxlength="120" placeholder="Teléfono o correo"></label>
-<label>Logo (opcional)<input id="empresaLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-</div>
-<div class="actions"><button type="submit" class="primary">Guardar datos</button><button id="empresaCerrar" type="button">Cerrar</button><button id="empresaQuitar" type="button">Quitar logo</button></div>
-</form>
-</dialog>
 <dialog id="vistaRemito" class="receipt-dialog" aria-labelledby="tituloRemito">
   <div class="receipt-tools">
     <button type="button" id="cerrarRemito">Cerrar</button>
@@ -256,7 +243,7 @@ function crearSolicitud() {
   return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
 }
 const empresaInicial = {nombre:'Neumáticos del Sur', contacto:'', logo:''};
-let empresa = leerSesion('remitos-empresa-v1', empresaInicial);
+const empresa = leerSesion('remitos-empresa-v1', empresaInicial);
 const state = {corrige:'', clientes:[], cubiertas:[], hoy:'', pagina:0, consulta:0, solicitud:crearSolicitud(), activa:'nuevo'};
 const canvas = $('firma');
 const ctx = canvas.getContext('2d');
@@ -606,47 +593,6 @@ async function guardar(borrador) {
 $('remito').onsubmit = event => { event.preventDefault(); guardar(false); };
 $('guardarBorrador').onclick = () => guardar(true);
 $('salirEdicion').onclick = () => { limpiarFormulario(); status(''); show('historial'); };
-
-let quitarLogo = false;
-$('tabEmpresa').onclick = () => {
-  $('empresaNombre').value = empresa.nombre;
-  $('empresaContacto').value = empresa.contacto;
-  $('empresaLogo').value = '';
-  quitarLogo = false;
-  $('empresaQuitar').disabled = !empresa.logo;
-  $('empresaDialog').showModal();
-};
-$('empresaCerrar').onclick = () => $('empresaDialog').close();
-$('empresaQuitar').onclick = () => {
-  quitarLogo = true;
-  $('empresaLogo').value = '';
-  $('empresaQuitar').disabled = true;
-};
-$('empresaForm').onsubmit = async event => {
-  event.preventDefault();
-  const nombre = $('empresaNombre').value.trim();
-  if (!nombre) return;
-  const file = $('empresaLogo').files[0];
-  if (file && (file.size > 500000 || !['image/png','image/jpeg','image/webp'].includes(file.type))) {
-    $('empresaLogo').setCustomValidity('Elegí una imagen PNG, JPEG o WebP de hasta 500 KB.');
-    $('empresaLogo').reportValidity();
-    return;
-  }
-  try {
-    const logo = file ? await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    }) : quitarLogo ? '' : empresa.logo;
-    const data = {nombre, contacto:$('empresaContacto').value.trim(), logo};
-    guardarSesion('remitos-empresa-v1', data);
-    empresa = data;
-    $('empresaDialog').close();
-    status('Datos de la empresa guardados.');
-  } catch (error) { $('empresaDialog').close(); fail(error); }
-};
-$('empresaLogo').onchange = () => $('empresaLogo').setCustomValidity('');
 
 async function start() {
   try {
