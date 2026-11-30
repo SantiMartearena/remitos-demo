@@ -76,7 +76,7 @@ a{color:#174fbd}
 .client-card h2{color:#174fbd;font-size:1.16rem;margin:0 0 10px}.client-card .grid{margin-bottom:9px}
 .client-card select{border-color:#6f95d9}.client-card summary{color:#174fbd}
 textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padding:9px 12px;resize:vertical}
-#referencia,#observaciones{margin-bottom:10px}#edicion{color:#174fbd;font-weight:650}
+#observaciones{margin-bottom:10px}#edicion{color:#174fbd;font-weight:650}
 .resultado .actions{margin-top:10px}.receipt-header>div{display:block}
 .receipt-logo{display:block;max-width:120px;max-height:60px;object-fit:contain;margin-bottom:8px}
 .receipt-notes{margin-top:16px;padding:10px 0;border-bottom:1px solid #dce4ef;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -86,7 +86,8 @@ textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padd
 <header><div><h1>Remitos de cubiertas</h1></div></header>
 <main>
 <nav aria-label="Secciones">
-  <button type="button" id="tabNuevo" aria-pressed="true">Nuevo remito</button>
+  <button type="button" id="tabNuevo" aria-pressed="true">Nuevo Remito</button>
+  <button type="button" id="tabCliente" aria-pressed="false">Nuevo Cliente</button>
   <button type="button" id="tabHistorial" aria-pressed="false">Clientes y remitos</button>
 </nav>
 <p id="mensaje" role="status" aria-live="polite">Cargando…</p>
@@ -98,12 +99,6 @@ textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padd
 <label>Buscar cliente<input id="buscarCliente" type="search" placeholder="Escribí para filtrar"></label>
 <label>Seleccionar de la lista<select id="cliente" required></select></label>
 </div>
-<details><summary>Agregar cliente</summary>
-<div class="actions" style="margin-top:10px">
-<label>Nombre del cliente<input id="nombreCliente" maxlength="120"></label>
-<button type="button" id="crearCliente" style="align-self:end">Guardar cliente</button>
-</div>
-</details>
 </section>
 <p id="edicion" hidden></p>
 <div class="grid">
@@ -119,8 +114,7 @@ textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padd
 <strong id="total" aria-live="polite"></strong>
 </fieldset>
 <fieldset>
-<legend>Referencia y observaciones</legend>
-<label>Número de factura, boleta u orden de venta (opcional)<input id="referencia" maxlength="80"></label>
+<legend>Observaciones</legend>
 <label>Observaciones de entrega (opcional)<textarea id="observaciones" maxlength="500" rows="3"></textarea></label>
 <label id="motivoLabel" hidden>Motivo de la corrección<input id="motivo" maxlength="180"></label>
 </fieldset>
@@ -135,12 +129,19 @@ textarea{width:100%;font:inherit;border:1px solid #bcc9da;border-radius:9px;padd
 <button type="button" id="salirEdicion" hidden>Salir de edición</button></div>
 </form>
 </section>
+<section id="altaCliente" hidden>
+<h2>Nuevo Cliente</h2>
+<form id="clienteForm">
+<div class="grid"><label>Nombre del cliente<input id="nombreCliente" maxlength="120" required></label></div>
+<button type="submit" class="primary" id="crearCliente">Guardar cliente</button>
+</form>
+</section>
 <section id="historial" hidden>
 <h2>Clientes y remitos</h2>
 <form id="filtros">
 <div class="grid">
 <label>Cliente<select id="filtroCliente"></select></label>
-<label>Número, cliente, patente o referencia<input id="q" type="search" maxlength="120"></label>
+<label>Número, cliente, patente o persona<input id="q" type="search" maxlength="120"></label>
 <label>Desde<input type="date" id="desde"></label>
 <label>Hasta<input type="date" id="hasta"></label>
 </div>
@@ -229,7 +230,7 @@ const demo = {
   consultar(filtros) {
     const matches = this.remitos.filter(record =>
       (!filtros.cliente || record.cliente?.id === filtros.cliente) &&
-      (!filtros.q || normalize([record.numero, record.patente, record.retira, record.cliente?.nombre, record.referencia].join(' ')).includes(normalize(filtros.q))) &&
+      (!filtros.q || normalize([record.numero, record.patente, record.retira, record.cliente?.nombre].join(' ')).includes(normalize(filtros.q))) &&
       (!filtros.desde || record.fecha >= filtros.desde) &&
       (!filtros.hasta || record.fecha <= filtros.hasta));
     return {total:matches.length, remitos:matches.slice(filtros.pagina * 25, (filtros.pagina + 1) * 25)};
@@ -362,6 +363,8 @@ function clearSignature() {
 function show(view) {
   state.activa = view;
   $('nuevo').hidden = view !== 'nuevo';
+  $('altaCliente').hidden = view !== 'altaCliente';
+  $('tabCliente').setAttribute('aria-pressed', view === 'altaCliente');
   $('historial').hidden = view !== 'historial';
   $('tabNuevo').setAttribute('aria-pressed', view === 'nuevo');
   $('tabHistorial').setAttribute('aria-pressed', view === 'historial');
@@ -378,7 +381,6 @@ function verRemito(record) {
     <div class="receipt-fields">
       <div><small>Cliente</small><strong data-field="cliente"></strong></div>
       <div><small>Tipo de entrega</small><strong data-field="entrega"></strong></div>
-      <div id="referenciaVista" hidden><small>Referencia de venta</small><strong data-field="referencia"></strong></div>
       <div id="correccionVista" hidden><small>Corrección de remito</small><strong data-field="correccion"></strong></div>
     </div>
     <table class="receipt-table" aria-label="Cubiertas entregadas">
@@ -395,10 +397,9 @@ function verRemito(record) {
   const datos = record.empresa || empresaInicial;
   const logo = sheet.querySelector('.receipt-logo');
   if (datos.logo) { logo.src = datos.logo; logo.hidden = false; }
-  sheet.querySelector('#referenciaVista').hidden = !record.referencia;
   sheet.querySelector('#correccionVista').hidden = !record.corrigeNumero;
   sheet.querySelector('.receipt-notes').hidden = !record.observaciones;
-  const fields = {empresa:datos.nombre, contacto:datos.contacto, referencia:record.referencia,
+  const fields = {empresa:datos.nombre, contacto:datos.contacto,
     correccion:record.corrigeNumero ? 'N.º ' + record.corrigeNumero + ' · ' + record.motivo : '',
     observaciones:record.observaciones ? 'Observaciones: ' + record.observaciones : '', numero:'N.º ' + record.numero, fecha:formatDate(record.fecha),
     cliente:record.cliente.nombre, entrega:record.entrega, retira:record.retira,
@@ -502,7 +503,7 @@ $('buscarCliente').oninput = () => {
   if ($('cliente').value !== previous) clearSignature();
 };
 $('remito').addEventListener('input', event => {
-  if (!['buscarCliente', 'nombreCliente'].includes(event.target.id)) clearSignature();
+  if (event.target.id !== 'buscarCliente') clearSignature();
 });
 $('borrarFirma').onclick = clearSignature;
 $('filtros').onsubmit = event => { event.preventDefault(); loadHistory(0); };
@@ -511,7 +512,8 @@ $('filtroCliente').onchange = () => loadHistory(0);
 $('anterior').onclick = () => loadHistory(state.pagina - 1);
 $('siguiente').onclick = () => loadHistory(state.pagina + 1);
 
-$('crearCliente').onclick = async () => {
+$('clienteForm').onsubmit = async event => {
+  event.preventDefault();
   if (!$('nombreCliente').value.trim()) { status('Ingresá el nombre del cliente.', true); return; }
   $('crearCliente').disabled = true;
   try {
@@ -519,12 +521,9 @@ $('crearCliente').onclick = async () => {
     if (!state.clientes.some(item => item.id === client.id)) state.clientes.push(client);
     state.clientes.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     $('nombreCliente').value = '';
-    $('buscarCliente').value = '';
     refreshClients();
-    $('cliente').value = client.id;
-    clearSignature();
-    $('nombreCliente').closest('details').open = false;
-    status('Cliente seleccionado.');
+    status('Cliente guardado. Ya está disponible en Nuevo Remito.');
+    $('nombreCliente').focus();
   } catch (error) { fail(error); }
   finally { $('crearCliente').disabled = false; }
 };
@@ -547,7 +546,7 @@ function editar(record, corregir = false) {
   limpiarFormulario();
   state.solicitud = corregir ? crearSolicitud() : record.id;
   state.corrige = corregir ? record.id : record.corrige || '';
-  for (const field of ['retira','patente','fecha','entrega','referencia','observaciones','motivo']) {
+  for (const field of ['retira','patente','fecha','entrega','observaciones','motivo']) {
     $(field).value = (corregir && field === 'motivo') ? '' : record[field] || '';
   }
   $('cliente').value = record.cliente?.id || '';
@@ -579,7 +578,7 @@ async function guardar(borrador) {
   }
   const input = {id:state.solicitud, corrige:state.corrige, cliente:$('cliente').value,
     retira:$('retira').value, patente:$('patente').value, fecha:$('fecha').value,
-    entrega:$('entrega').value, referencia:$('referencia').value.trim(),
+    entrega:$('entrega').value,
     observaciones:$('observaciones').value.trim(), motivo:$('motivo').value.trim(), items,
     firma:borrador ? '' : canvas.toDataURL('image/png')};
   try {
@@ -601,8 +600,9 @@ async function start() {
     refreshClients();
     $('fecha').value = state.hoy;
     renderCatalog();
-    $('tabNuevo').onclick = () => show('nuevo');
-    $('tabHistorial').onclick = () => show('historial');
+    $('tabNuevo').onclick = () => { status(''); show('nuevo'); };
+    $('tabCliente').onclick = () => { status(''); show('altaCliente'); $('nombreCliente').focus(); };
+    $('tabHistorial').onclick = () => { status(''); show('historial'); };
     show('nuevo');
     status('');
   } catch (error) { fail(error); }
