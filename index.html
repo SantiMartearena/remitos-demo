@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#172238;background:#f3f6fa;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0}
+header,main{width:min(100%,760px);margin:auto;padding-inline:clamp(14px,4vw,24px)}
+header{padding-top:24px}
+header div{display:flex;align-items:baseline;gap:14px}
+header span{color:#195bc5;font-weight:750;letter-spacing:.04em;font-size:.9rem}
+h1,h2,p{margin:0 0 12px}
+h1{font-size:clamp(1.55rem,4vw,2rem);letter-spacing:-.04em;line-height:1.12}
+h2{font-size:1.2rem}
+nav,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+nav{margin:10px 0 16px}
+nav button[aria-pressed=true],.primary{background:#174fbd;color:#fff;border-color:#174fbd}
+section{background:white;padding:clamp(15px,4vw,24px);border:1px solid #dce4ef;border-radius:15px;margin-bottom:24px}
+[hidden]{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:18px}
+label{display:grid;gap:5px;font-weight:600}
+input,select,button{font:inherit;border:1px solid #bcc9da;border-radius:9px;padding:9px 12px;color:inherit;background:white;min-height:44px}
+input,select{width:100%;min-width:0}
+button{cursor:pointer;font-weight:650}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #568cfe;outline-offset:2px}
+fieldset{margin:0 0 18px;padding:12px;border:1px solid #dce4ef;border-radius:10px;min-width:0}
+legend{font-weight:700;padding:0 5px}
+#productos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px}
+.product-group{min-width:0}
+.product-group h3{font-size:.9rem;margin:4px 0;color:#4a5b72}
+.product{display:grid;grid-template-columns:minmax(0,1fr) 4.4rem;align-items:center;gap:7px;border-bottom:1px solid #dce4ef;padding:7px 0;font-size:.94rem}
+.product input{text-align:center;padding-inline:5px}
+.product input:placeholder-shown{background:#f7f9fc}
+#total{display:block;margin-top:10px}
+canvas{display:block;width:min(100%,600px);height:auto;border:1px dashed #73849c;border-radius:8px;background:#f7f9fc;touch-action:none;margin-bottom:8px}
+#mensaje:not(:empty),.demo{padding:10px 14px;border:1px solid #bcc9da;border-radius:9px;background:white}
+.demo{color:#4a5b72;font-size:.9rem;margin-bottom:12px}
+.error{color:#912f26}
+.resultado{padding:14px 0;border-top:1px solid #dce4ef;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:650}
+a{color:#174fbd}
+@media(max-width:520px){.grid{grid-template-columns:1fr}#productos{gap:8px 12px}.product{grid-template-columns:1fr;align-content:space-between;min-height:96px}.product input{max-width:4.4rem}header div{display:block}header span{display:block;margin-bottom:5px}#guardar{width:100%}}
+</style>
+</head>
+<body>
+<header><div><h1>Remitos de cubiertas</h1></div></header>
+<main>
+<p class="demo">Demo con datos ficticios. Los remitos de prueba se borran al recargar.</p>
+<nav aria-label="Secciones">
+  <button type="button" id="tabNuevo" aria-pressed="true">Nuevo remito</button>
+  <button type="button" id="tabHistorial" aria-pressed="false">Clientes y remitos</button>
+</nav>
+<p id="mensaje" role="status" aria-live="polite">Cargando…</p>
+<section id="nuevo" hidden>
+<h2>Datos de la entrega</h2>
+<form id="remito">
+<fieldset>
+<legend>Cliente</legend>
+<div class="grid">
+<label>Buscar cliente<input id="buscarCliente" type="search" placeholder="Nombre del cliente"></label>
+<label>Seleccionar cliente<select id="cliente" required></select></label>
+</div>
+<details><summary>Agregar cliente</summary>
+<div class="actions" style="margin-top:10px">
+<label>Nombre del cliente<input id="nombreCliente" maxlength="120"></label>
+<button type="button" id="crearCliente" style="align-self:end">Guardar cliente</button>
+</div>
+</details>
+</fieldset>
+<div class="grid">
+<label>Persona que retira<input id="retira" required maxlength="120"></label>
+<label>Patente<input id="patente" required maxlength="16" autocomplete="off"></label>
+<label>Fecha<input id="fecha" type="date" required></label>
+<label>Tipo de entrega<select id="entrega" required><option value="">Seleccionar</option><option>Instalación en el local</option><option>Solo retiro</option></select></label>
+</div>
+<fieldset>
+<legend>Cubiertas</legend>
+<p>Indicá cuántas unidades entregás de cada modelo.</p>
+<div id="productos"></div>
+<strong id="total" aria-live="polite"></strong>
+</fieldset>
+<fieldset>
+<legend>Firma de quien retira</legend>
+<p>Revisá los datos antes de firmar. Dibujá la firma con el dedo o el mouse.</p>
+<canvas id="firma" width="600" height="180" aria-label="Recuadro para dibujar la firma"></canvas>
+<button type="button" id="borrarFirma">Borrar firma</button>
+</fieldset>
+<button type="submit" class="primary" id="guardar">Guardar remito firmado</button>
+</form>
+</section>
+<section id="historial" hidden>
+<h2>Clientes y remitos</h2>
+<form id="filtros">
+<div class="grid">
+<label>Cliente<select id="filtroCliente"></select></label>
+<label>Número, cliente, patente o persona<input id="q" type="search" maxlength="120"></label>
+<label>Desde<input type="date" id="desde"></label>
+<label>Hasta<input type="date" id="hasta"></label>
+</div>
+<div class="actions"><button type="submit" class="primary">Filtrar</button><button type="reset">Limpiar</button></div>
+</form>
+<p id="resultadosInfo" aria-live="polite" style="margin-top:16px"></p>
+<div id="resultados"></div>
+<div id="paginacion" class="actions" hidden><button type="button" id="anterior">Anterior</button><button type="button" id="siguiente">Siguiente</button></div>
+</section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const demo = {
+  clientes: [{id:'1', nombre:'Transportes Cordillera'}, {id:'2', nombre:'Logística del Pacífico'}],
+  cubiertas: [
+    '295/80 R22.5 · Dirección', '295/80 R22.5 · Tracción',
+    '295/80 R22.5 · Mixta', '315/80 R22.5 · Dirección',
+    '315/80 R22.5 · Tracción', '315/80 R22.5 · Mixta',
+    '11R22.5 · Dirección', '11R22.5 · Tracción',
+    '275/80 R22.5 · Tracción', '385/65 R22.5 · Remolque'
+  ].map((nombre, index) => ({nombre, codigo:'C' + (index + 1)})),
+  remitos: [],
+  hoy: new Intl.DateTimeFormat('en-CA', {timeZone:'America/Santiago',
+    year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date()),
+  iniciar() {
+    return {clientes:[...this.clientes], cubiertas:this.cubiertas, hoy:this.hoy};
+  },
+  crearCliente(nombre) {
+    nombre = nombre.trim();
+    const client = this.clientes.find(item => normalize(item.nombre) === normalize(nombre));
+    if (client) return client;
+    const next = {id:crearSolicitud(), nombre};
+    this.clientes.push(next);
+    return next;
+  },
+  guardarRemito(input) {
+    const patente = input.patente.trim().toUpperCase();
+    const retira = input.retira.trim();
+    if (!/^[A-Z0-9 -]+$/.test(patente) || !retira) throw new Error('Revisá la patente y el nombre de quien retira.');
+    const cliente = this.clientes.find(item => item.id === input.cliente);
+    if (!cliente) throw new Error('Seleccioná un cliente.');
+    const items = input.items.map(item => ({
+      ...this.cubiertas.find(producto => producto.codigo === item.codigo), cantidad:item.cantidad
+    }));
+    const remito = {...input, cliente, items, patente, retira,
+      numero:String(this.remitos.length + 1).padStart(5, '0'),
+      unidades:items.reduce((sum, item) => sum + item.cantidad, 0)};
+    const body = document.createElement('main');
+    const title = document.createElement('h1');
+    title.textContent = 'Remito ' + remito.numero + ' · Muestra';
+    body.append(title);
+    for (const value of [formatDate(remito.fecha), cliente.nombre, retira + ' · ' + patente,
+      input.entrega, ...items.map(item => item.nombre + ' × ' + item.cantidad),
+      'Total: ' + remito.unidades + ' unidades', 'Firma de quien retira']) {
+      const line = document.createElement('p');
+      line.textContent = value;
+      body.append(line);
+    }
+    const signature = document.createElement('img');
+    signature.src = input.firma;
+    signature.alt = 'Firma de muestra';
+    signature.width = 300;
+    body.append(signature);
+    remito.pdf = URL.createObjectURL(new Blob([
+      '<!doctype html><html lang="es"><meta charset="utf-8"><title>Remito de muestra</title>' +
+      '<style>body{font:16px system-ui;margin:40px} @media print{button{display:none}}</style>' +
+      body.outerHTML + '<button onclick="window.print()">Imprimir o guardar como PDF</button></html>'
+    ], {type:'text/html'}));
+    this.remitos.unshift(remito);
+    return remito;
+  },
+  consultar(filtros) {
+    const matches = this.remitos.filter(record =>
+      (!filtros.cliente || record.cliente.id === filtros.cliente) &&
+      (!filtros.q || normalize([record.numero, record.patente, record.retira, record.cliente.nombre].join(' ')).includes(normalize(filtros.q))) &&
+      (!filtros.desde || record.fecha >= filtros.desde) &&
+      (!filtros.hasta || record.fecha <= filtros.hasta));
+    return {total:matches.length, remitos:matches.slice(filtros.pagina * 25, (filtros.pagina + 1) * 25)};
+  }
+};
+
+const call = async (method, ...args) => demo[method](...args);
+function crearSolicitud() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
+}
+const state = {clientes:[], cubiertas:[], hoy:'', pagina:0, consulta:0, solicitud:crearSolicitud(), activa:'nuevo'};
+const canvas = $('firma');
+const ctx = canvas.getContext('2d');
+ctx.lineCap = 'round';
+ctx.lineJoin = 'round';
+ctx.lineWidth = 3;
+ctx.strokeStyle = '#14263a';
+let pointer = null;
+let signed = false;
+
+function status(text, error = false) {
+  $('mensaje').textContent = text;
+  $('mensaje').classList.toggle('error', error);
+}
+
+function fail(error) {
+  status(error.message || 'No se pudo completar la operación.', true);
+}
+
+function options(select, placeholder, items, key, label) {
+  const old = select.value;
+  select.replaceChildren(new Option(placeholder, ''), ...items.map(item => new Option(item[label], item[key])));
+  if (items.some(item => item[key] === old)) select.value = old;
+}
+
+function normalize(value) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function refreshClients() {
+  const search = normalize($('buscarCliente').value);
+  options($('cliente'), 'Seleccionar cliente', state.clientes.filter(item => normalize(item.nombre).includes(search)), 'id', 'nombre');
+  options($('filtroCliente'), 'Todos los clientes', state.clientes, 'id', 'nombre');
+}
+
+function itemsSeleccionados() {
+  return [...$('productos').querySelectorAll('input')].map(input => ({
+    codigo: input.dataset.codigo,
+    cantidad: Number(input.value)
+  })).filter(item => item.cantidad > 0);
+}
+
+function updateItems() {
+  const total = itemsSeleccionados().reduce((sum, item) => sum + item.cantidad, 0);
+  $('total').textContent = (total === 1 ? '1 unidad' : total + ' unidades') + ' en total';
+}
+
+function renderCatalog() {
+  const rows = state.cubiertas.map(item => {
+    const row = document.createElement('label');
+    row.className = 'product';
+    row.textContent = item.nombre;
+    const input = document.createElement('input');
+    Object.assign(input, {type:'number', min:'0', max:'9999', step:'1', placeholder:'0', inputMode:'numeric'});
+    input.dataset.codigo = item.codigo;
+    input.addEventListener('input', updateItems);
+    row.append(input);
+    return row;
+  });
+  const groups = [
+    {title:'Dirección y mixtas', rows:[]},
+    {title:'Otras cubiertas', rows:[]}
+  ];
+  const orden = new Intl.Collator('es', {sensitivity:'base'});
+  rows.sort((a, b) => orden.compare(a.textContent, b.textContent));
+  for (const row of rows) {
+    const nombre = normalize(row.textContent);
+    const izquierda = /\b(direccion|mixta|mixtas|mixto|mixtos)\b/.test(nombre);
+    groups[izquierda ? 0 : 1].rows.push(row);
+  }
+  $('productos').replaceChildren(...groups.map(group => {
+    const column = document.createElement('div');
+    column.className = 'product-group';
+    const title = document.createElement('h3');
+    title.textContent = group.title;
+    column.append(title, ...group.rows);
+    return column;
+  }));
+  updateItems();
+}
+
+function point(event) {
+  const rect = canvas.getBoundingClientRect();
+  return [(event.clientX - rect.left) * canvas.width / rect.width,
+    (event.clientY - rect.top) * canvas.height / rect.height];
+}
+
+canvas.onpointerdown = event => {
+  if (pointer !== null || $('guardar').disabled || event.button !== 0) return;
+  pointer = event.pointerId;
+  canvas.setPointerCapture(pointer);
+  ctx.beginPath();
+  ctx.moveTo(...point(event));
+};
+
+canvas.onpointermove = event => {
+  if (event.pointerId !== pointer) return;
+  const next = point(event);
+  ctx.lineTo(...next);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(...next);
+  signed = true;
+};
+
+canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = event => {
+  if (event.pointerId === pointer) pointer = null;
+};
+
+function clearSignature() {
+  pointer = null;
+  signed = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function show(view) {
+  state.activa = view;
+  $('nuevo').hidden = view !== 'nuevo';
+  $('historial').hidden = view !== 'historial';
+  $('tabNuevo').setAttribute('aria-pressed', view === 'nuevo');
+  $('tabHistorial').setAttribute('aria-pressed', view === 'historial');
+  if (view === 'historial') loadHistory(0);
+}
+
+function pdfLink(record) {
+  const link = document.createElement('a');
+  link.textContent = 'Ver remito de muestra';
+  link.href = record.pdf;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function formatDate(date) {
+  return date.split('-').reverse().join('/');
+}
+
+async function loadHistory(pagina) {
+  const request = ++state.consulta;
+  const filtros = {pagina, cliente:$('filtroCliente').value, q:$('q').value,
+    desde:$('desde').value, hasta:$('hasta').value};
+  $('resultados').replaceChildren();
+  $('paginacion').hidden = true;
+  if (filtros.desde && filtros.hasta && filtros.desde > filtros.hasta) {
+    $('resultadosInfo').textContent = 'Revisá el intervalo de fechas.';
+    return;
+  }
+  $('resultadosInfo').textContent = 'Buscando remitos…';
+  try {
+    const response = await call('consultar', filtros);
+    if (request !== state.consulta) return;
+    state.pagina = pagina;
+    $('resultadosInfo').textContent = response.total
+      ? 'Mostrando ' + (pagina * 25 + 1) + '–' + (pagina * 25 + response.remitos.length) + ' de ' + response.total
+      : 'No hay remitos para estos filtros.';
+    for (const record of response.remitos) {
+      const details = document.createElement('details');
+      details.className = 'resultado';
+      const summary = document.createElement('summary');
+      summary.textContent = '#' + record.numero + ' · ' + record.cliente.nombre + ' · ' +
+        formatDate(record.fecha) + ' · ' + record.patente + ' · ' + record.unidades + ' cubiertas';
+      const intro = document.createElement('p');
+      intro.textContent = record.retira + ' · ' + record.entrega;
+      const list = document.createElement('ul');
+      for (const item of record.items) {
+        const li = document.createElement('li');
+        li.textContent = item.nombre + ' × ' + item.cantidad;
+        list.append(li);
+      }
+      details.append(summary, intro, list, pdfLink(record));
+      $('resultados').append(details);
+    }
+    $('paginacion').hidden = response.total <= 25;
+    $('anterior').disabled = pagina === 0;
+    $('siguiente').disabled = (pagina + 1) * 25 >= response.total;
+  } catch (error) {
+    if (request === state.consulta) $('resultadosInfo').textContent = error.message || 'No se pudo cargar el historial.';
+  }
+}
+
+$('buscarCliente').oninput = refreshClients;
+$('remito').addEventListener('input', event => {
+  if (!['buscarCliente', 'nombreCliente'].includes(event.target.id)) clearSignature();
+});
+$('borrarFirma').onclick = clearSignature;
+$('filtros').onsubmit = event => { event.preventDefault(); loadHistory(0); };
+$('filtros').onreset = () => setTimeout(() => loadHistory(0), 0);
+$('filtroCliente').onchange = () => loadHistory(0);
+$('anterior').onclick = () => loadHistory(state.pagina - 1);
+$('siguiente').onclick = () => loadHistory(state.pagina + 1);
+
+$('crearCliente').onclick = async () => {
+  if (!$('nombreCliente').value.trim()) { status('Ingresá el nombre del cliente.', true); return; }
+  $('crearCliente').disabled = true;
+  try {
+    const client = await call('crearCliente', $('nombreCliente').value);
+    if (!state.clientes.some(item => item.id === client.id)) state.clientes.push(client);
+    state.clientes.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    $('nombreCliente').value = '';
+    $('buscarCliente').value = '';
+    refreshClients();
+    $('cliente').value = client.id;
+    clearSignature();
+    $('nombreCliente').closest('details').open = false;
+    status('Cliente seleccionado.');
+  } catch (error) { fail(error); }
+  finally { $('crearCliente').disabled = false; }
+};
+
+$('remito').onsubmit = async event => {
+  event.preventDefault();
+  if ($('guardar').disabled) return;
+  if (!signed) { status('Falta la firma de quien retira.', true); return; }
+  const items = itemsSeleccionados();
+  if (!items.length || items.length > 10) {
+    status('Cargá cantidades para entre 1 y 10 cubiertas.', true);
+    return;
+  }
+  const input = {solicitud:state.solicitud, cliente:$('cliente').value, retira:$('retira').value,
+    patente:$('patente').value, fecha:$('fecha').value, entrega:$('entrega').value, items,
+    firma:canvas.toDataURL('image/png')};
+  const controls = [...$('remito').querySelectorAll('button, input, select')].filter(control => !control.disabled);
+  controls.forEach(control => { control.disabled = true; });
+  status('Guardando remito…');
+  try {
+    const record = await call('guardarRemito', input);
+    $('remito').reset();
+    $('fecha').value = state.hoy;
+    updateItems();
+    clearSignature();
+    state.solicitud = crearSolicitud();
+    refreshClients();
+    status('Remito ' + record.numero + ' guardado. ');
+    $('mensaje').append(pdfLink(record));
+    if (state.activa === 'historial') loadHistory(0);
+  } catch (error) { fail(error); }
+  finally {
+    controls.forEach(control => { control.disabled = false; });
+    updateItems();
+  }
+};
+
+async function start() {
+  try {
+    Object.assign(state, await call('iniciar'));
+    state.clientes.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    refreshClients();
+    $('fecha').value = state.hoy;
+    renderCatalog();
+    $('tabNuevo').onclick = () => show('nuevo');
+    $('tabHistorial').onclick = () => show('historial');
+    show('nuevo');
+    status('');
+  } catch (error) { fail(error); }
+}
+start();
+</script>
+</body>
+</html>
