@@ -146,25 +146,73 @@ const demo = {
       numero:String(this.remitos.length + 1).padStart(5, '0'),
       unidades:items.reduce((sum, item) => sum + item.cantidad, 0)};
     const body = document.createElement('main');
-    const title = document.createElement('h1');
-    title.textContent = 'Remito ' + remito.numero + ' · Muestra';
-    body.append(title);
-    for (const value of [formatDate(remito.fecha), cliente.nombre, retira + ' · ' + patente,
-      input.entrega, ...items.map(item => item.nombre + ' × ' + item.cantidad),
-      'Total: ' + remito.unidades + ' unidades', 'Firma de quien retira']) {
-      const line = document.createElement('p');
-      line.textContent = value;
-      body.append(line);
+    body.className = 'hoja';
+    body.innerHTML = `
+      <header class="encabezado">
+        <div><strong class="marca">Neumáticos del Sur</strong><p>Venta e instalación de cubiertas</p><small>Empresa ficticia de muestra · Chile</small></div>
+        <div><h1>REMITO</h1><p>Constancia de entrega</p><strong data-campo="numero"></strong><p data-campo="fecha"></p></div>
+      </header>
+      <section class="datos">
+        <p><b>Cliente</b> <span data-campo="cliente"></span></p>
+        <p><b>Tipo de entrega</b> <span data-campo="entrega"></span></p>
+      </section>
+      <table aria-label="Detalle de cubiertas">
+        <thead><tr><th scope="col">Cantidad</th><th scope="col">Descripción</th></tr></thead>
+        <tbody></tbody>
+        <tfoot><tr><th scope="row" data-campo="total"></th><td>Total de cubiertas</td></tr></tfoot>
+      </table>
+      <section class="recepcion">
+        <div><h2>Retiro y transporte</h2><p><b>Retira</b> <span data-campo="retira"></span></p><p><b>Patente</b> <span data-campo="patente"></span></p></div>
+        <div class="firma"><img alt="Firma de quien retira"><strong>Recibí conforme</strong></div>
+      </section>
+      <footer>Remito de muestra · Sin validez tributaria</footer>`;
+    const campos = {
+      numero:'N.º ' + remito.numero, fecha:'Fecha ' + formatDate(remito.fecha),
+      cliente:cliente.nombre, entrega:input.entrega, retira, patente, total:String(remito.unidades)
+    };
+    for (const [campo, valor] of Object.entries(campos)) {
+      body.querySelector('[data-campo="' + campo + '"]').textContent = valor;
     }
-    const signature = document.createElement('img');
-    signature.src = input.firma;
-    signature.alt = 'Firma de muestra';
-    signature.width = 300;
-    body.append(signature);
+    const table = body.querySelector('tbody');
+    for (let i = 0; i < Math.max(10, items.length); i++) {
+      const row = table.insertRow();
+      const item = items[i];
+      row.insertCell().textContent = item ? item.cantidad : '';
+      row.insertCell().textContent = item ? item.nombre : '';
+    }
+    body.querySelector('img').src = input.firma;
+    const css = `
+      *{box-sizing:border-box}body{margin:0;padding:16px;background:#e8e8e8;color:#181818;font:14px/1.45 system-ui,sans-serif}
+      .controles{max-width:760px;margin:0 auto 12px;display:flex;justify-content:flex-end}
+      button{border:1px solid #222;border-radius:6px;background:#fff;padding:10px 14px;font:inherit;cursor:pointer}
+      .papel{max-width:760px;background:#fff;margin:auto;padding:clamp(10px,4vw,36px)}
+      .hoja{border:2px solid #181818;border-radius:14px;overflow:hidden}
+      .encabezado,.recepcion{display:grid;grid-template-columns:1fr 1fr}
+      .encabezado>div,.recepcion>div,.datos{padding:12px}
+      .encabezado>div+div,.recepcion>div+div{border-left:1px solid #181818}
+      h1,h2,p{margin:0}h1{font-size:1.5rem;letter-spacing:.05em}h2{font-size:1rem;margin-bottom:8px}
+      .marca{display:block;font-size:1.25rem;line-height:1.15;margin-bottom:5px}
+      .encabezado [data-campo=numero]{display:block;font-size:1.1rem;margin-top:5px}
+      small{display:block;margin-top:6px}
+      .datos{border-top:1px solid #181818}.datos p+p,.recepcion p+p{margin-top:6px}
+      [data-campo]{overflow-wrap:anywhere}
+      table{width:100%;border-collapse:collapse;table-layout:fixed}
+      th,td{border-top:1px solid #181818;padding:4px 8px;height:24px;overflow-wrap:anywhere}
+      th:first-child,td:first-child{width:23%;border-right:1px solid #181818;text-align:center}
+      thead,tfoot{background:#f1f1f1;font-weight:bold}
+      thead th{text-align:left}.recepcion,footer{border-top:1px solid #181818}
+      .firma{display:flex;align-items:center;justify-content:end;flex-direction:column;gap:4px;text-align:center}
+      .firma img{display:block;width:min(100%,260px);height:auto}.firma strong{border-top:1px solid #181818;padding:4px 10px 0}
+      footer{padding:6px 12px;font-size:.8rem;text-align:center}
+      @media(max-width:420px){body{padding:8px}.encabezado>div,.recepcion>div,.datos{padding:8px}th,td{padding-inline:4px}}
+      @page{size:A4;margin:14mm}
+      @media print{body,.papel{margin:0;padding:0;background:#fff}.controles{display:none}.hoja,tr{break-inside:avoid}}
+    `;
     remito.pdf = URL.createObjectURL(new Blob([
-      '<!doctype html><html lang="es"><meta charset="utf-8"><title>Remito de muestra</title>' +
-      '<style>body{font:16px system-ui;margin:40px} @media print{button{display:none}}</style>' +
-      body.outerHTML + '<button onclick="window.print()">Imprimir o guardar como PDF</button></html>'
+      '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>Remito de muestra</title><style>' + css + '</style></head><body>' +
+      '<div class="controles"><button onclick="window.print()">Imprimir o guardar como PDF</button></div>' +
+      '<div class="papel">' + body.outerHTML + '</div></body></html>'
     ], {type:'text/html'}));
     this.remitos.unshift(remito);
     return remito;
